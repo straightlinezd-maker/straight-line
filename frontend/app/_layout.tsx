@@ -14,7 +14,7 @@ export default function RootLayout() {
           <Stack.Screen name="register" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="boat/[id]" options={{ presentation: 'card' }} />
-          <Stack.Screen name="add-boat" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="add-boat" options={{ presentation: 'card', animation: 'slide_from_right' }} />
         </Stack>
       </AuthProvider>
     </LanguageProvider>
