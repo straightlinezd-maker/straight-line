@@ -1,0 +1,165 @@
+{
+  "theme_and_archetype": {
+    "theme": "DARK",
+    "archetype": "5 (Jewel & Luxury)",
+    "description": "A sophisticated, high-end, and cinematic visual language tailored for luxury yacht brokerage. Employs deep blacks, rich gold accents, and elegant typography to convey exclusivity, trust, and premium service."
+  },
+  "colors": {
+    "background": {
+      "default": "#050505",
+      "surface": "#121212",
+      "surface_elevated": "#1A1A1A"
+    },
+    "primary": {
+      "default": "#D4AF37",
+      "hover": "#E6C259",
+      "active": "#B8962E",
+      "foreground": "#000000"
+    },
+    "accent": {
+      "gold_light": "#F9F1D8",
+      "gold_dark": "#996515"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#71717A"
+    },
+    "border": {
+      "subtle": "rgba(255, 255, 255, 0.08)",
+      "gold_subtle": "rgba(212, 175, 55, 0.2)",
+      "gold_strong": "rgba(212, 175, 55, 0.5)"
+    },
+    "status": {
+      "success": "#2E7D32",
+      "warning": "#ED6C02",
+      "error": "#D32F2F"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "'Playfair Display', serif",
+      "body": "'Outfit', sans-serif"
+    },
+    "scales": {
+      "h1": "text-4xl sm:text-5xl tracking-tight leading-none font-medium",
+      "h2": "text-2xl sm:text-3xl tracking-tight leading-snug font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium",
+      "body": "text-base leading-relaxed font-light",
+      "small": "text-sm leading-normal text-secondary",
+      "overline": "text-xs tracking-[0.2em] uppercase font-semibold text-primary"
+    },
+    "rules": {
+      "headings": "Never use Inter for headings. Keep headings elegant, left-aligned in lists, centered in hero or auth screens.",
+      "body": "Use Outfit for high legibility in dense data like specs and inventories.",
+      "contrast": "Ensure minimum 4.5:1 for body text against dark backgrounds."
+    }
+  },
+  "spacing_and_layout": {
+    "mobile_first": true,
+    "screen_padding": "px-4 sm:px-6 md:px-8",
+    "section_gap": "gap-8 sm:gap-12",
+    "card_padding": "p-5 sm:p-6",
+    "border_radius": {
+      "card": "rounded-2xl",
+      "button": "rounded-full",
+      "input": "rounded-xl"
+    },
+    "grids": {
+      "boat_list": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6",
+      "specs_grid": "grid grid-cols-2 gap-4"
+    }
+  },
+  "surfaces_and_materials": {
+    "glassmorphism": {
+      "heavy": "backdrop-blur-2xl bg-black/60 border border-white/10",
+      "light": "backdrop-blur-md bg-[#121212]/80 border border-white/5",
+      "usage": "Use for sticky headers, floating bottom navigation, and modal overlays."
+    },
+    "cards": {
+      "default": "bg-[#121212] border border-white/5 shadow-2xl overflow-hidden",
+      "interactive": "hover:-translate-y-1 transition-all duration-300 hover:border-primary/30 hover:shadow-[0_8px_30px_rgba(212,175,55,0.1)]"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-black font-semibold rounded-full px-6 py-3 hover:bg-primary-hover active:scale-95 transition-all shadow-[0_0_15px_rgba(212,175,55,0.3)]",
+      "secondary": "bg-transparent border border-primary text-primary rounded-full px-6 py-3 hover:bg-primary/10 active:scale-95 transition-all",
+      "ghost": "bg-transparent text-white hover:text-primary transition-colors px-4 py-2"
+    },
+    "inputs": {
+      "default": "bg-[#1A1A1A] border border-white/10 text-white rounded-xl px-4 py-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder:text-zinc-600"
+    },
+    "navigation": {
+      "bottom_bar": "fixed bottom-0 w-full backdrop-blur-2xl bg-black/80 border-t border-white/10 pb-safe pt-2 px-6 flex justify-around items-center z-50",
+      "top_header": "sticky top-0 w-full backdrop-blur-xl bg-black/70 border-b border-white/10 pt-safe z-40"
+    },
+    "logo_component": {
+      "description": "Since we lack an image logo, build a CSS/Tailwind component for the logo.",
+      "structure": "An oval div `rounded-[100%] aspect-[2/1] w-32 border-2 border-primary bg-black flex flex-col items-center justify-center p-2`",
+      "elements": "Top: 5 small Lucide Stars (fill primary). Middle: 'STRAIGHT LINE' text in Playfair Display, text-[10px]. Bottom: Lucide Ship icon."
+    }
+  },
+  "motion": {
+    "transitions": {
+      "default": "transition-all duration-300 ease-in-out",
+      "fast": "transition-all duration-150 ease-out"
+    },
+    "animations": {
+      "fade_in": "animate-in fade-in duration-500",
+      "slide_up": "animate-in slide-in-from-bottom-4 duration-500",
+      "staggered_list": "Use Framer Motion to stagger card entries by 0.1s."
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "stroke_width": 1.5,
+    "size": {
+      "default": 20,
+      "large": 24,
+      "small": 16
+    }
+  },
+  "media": {
+    "hero_backgrounds": [
+      {
+        "url": "https://images.unsplash.com/photo-1661034647884-5455d4adcca8",
+        "category": "splash_screen",
+        "description": "Golden sunset over ocean to use as a moody background with a heavy black gradient overlay (bg-black/60)."
+      }
+    ],
+    "yachts": [
+      {
+        "url": "https://images.unsplash.com/photo-1672939113905-b02ef5db7203",
+        "category": "boat_exterior",
+        "description": "White luxury yacht on water. Use for main boat listing thumbnails."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1672939113788-820060bbc046",
+        "category": "boat_exterior",
+        "description": "Boat in the middle of water. Use for secondary listings."
+      }
+    ],
+    "interiors": [
+      {
+        "url": "https://images.pexels.com/photos/8356420/pexels-photo-8356420.jpeg",
+        "category": "boat_interior",
+        "description": "Sophisticated modern cockpit. Use for interior gallery."
+      },
+      {
+        "url": "https://images.pexels.com/photos/8356431/pexels-photo-8356431.jpeg",
+        "category": "boat_interior",
+        "description": "Steering wheel and controls. Use for features/specs highlights."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "This app requires a luxury feel. Strictly adhere to the black and gold palette. Never use harsh whites for backgrounds, only pure black (#050505) or deep charcoal (#121212).",
+    "Always use 'data-testid' on interactive elements (buttons, inputs, links) for automated testing.",
+    "Implement the logo as a styled React component as defined in `components.logo_component`, since no external logo file is provided.",
+    "Use Shadcn UI components but heavily customize them. Remove standard borders and gray backgrounds. Inject the glassmorphism and gold subtle borders.",
+    "For mobile view, ensure you use safe area padding (`pb-safe`, `pt-safe`) for the bottom tab bar and top headers. Use `react-native-safe-area-context` if strictly React Native, or CSS environment variables `env(safe-area-inset-bottom)` if web-based PWA.",
+    "Ensure the language switcher (EN/FR/HR) is prominent but elegant, perhaps as a subtle dropdown with flags or clean text (EN | FR | HR) in the header or profile tab.",
+    "Use Lucide-React for all icons to maintain consistency. Keep stroke width at 1.5 for an elegant, non-bulky look."
+  ]
+}
