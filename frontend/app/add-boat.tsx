@@ -15,19 +15,28 @@ const CONDITIONS = [
   { value: 'used_bad', label: 'Bad' },
 ];
 
-// Memoized field - prevents re-render unless its own props change
-const FormField = memo(function FormField({ label, fieldKey, value, onUpdate, testID, keyboard, multi }: {
-  label: string; fieldKey: string; value: string; onUpdate: (key: string, val: string) => void;
+// Each field manages its OWN local state - parent never re-renders during typing
+const FormField = memo(function FormField({ label, fieldKey, initialValue, onBlurUpdate, testID, keyboard, multi }: {
+  label: string; fieldKey: string; initialValue: string; onBlurUpdate: (key: string, val: string) => void;
   testID: string; keyboard?: any; multi?: boolean;
 }) {
+  const [localValue, setLocalValue] = useState(initialValue);
+  
+  // Sync if parent resets the form (e.g. loading edit data)
+  useEffect(() => {
+    setLocalValue(initialValue);
+  }, [initialValue]);
+
   return (
     <View style={fieldStyles.field}>
       {label ? <Text style={fieldStyles.label}>{label}</Text> : null}
       <TextInput
         testID={testID}
         style={[fieldStyles.input, multi && fieldStyles.multiInput]}
-        value={value}
-        onChangeText={(v) => onUpdate(fieldKey, v)}
+        value={localValue}
+        onChangeText={setLocalValue}
+        onBlur={() => onBlurUpdate(fieldKey, localValue)}
+        onEndEditing={() => onBlurUpdate(fieldKey, localValue)}
         placeholderTextColor={COLORS.textMuted}
         keyboardType={keyboard || 'default'}
         multiline={multi}
@@ -200,15 +209,15 @@ export default function AddBoatScreen() {
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="always" keyboardDismissMode="none">
           {/* Basic */}
           <Text style={styles.sectionTitle}>General</Text>
-          <FormField label={`${t('manufacturer')} *`} fieldKey="manufacturer" value={form.manufacturer} onUpdate={stableUpdate} testID="boat-manufacturer-input" />
-          <FormField label={`${t('model')} *`} fieldKey="model" value={form.model} onUpdate={stableUpdate} testID="boat-model-input" />
-          <FormField label={t('boat_type')} fieldKey="boat_type" value={form.boat_type} onUpdate={stableUpdate} testID="boat-boat_type-input" />
-          <FormField label={t('year')} fieldKey="year" value={form.year} onUpdate={stableUpdate} testID="boat-year-input" keyboard="numeric" />
-          <FormField label={`${t('price')} (EUR)`} fieldKey="price" value={form.price} onUpdate={stableUpdate} testID="boat-price-input" keyboard="numeric" />
-          <FormField label={t('location')} fieldKey="location" value={form.location} onUpdate={stableUpdate} testID="boat-location-input" />
+          <FormField label={`${t('manufacturer')} *`} fieldKey="manufacturer" initialValue={form.manufacturer} onBlurUpdate={stableUpdate} testID="boat-manufacturer-input" />
+          <FormField label={`${t('model')} *`} fieldKey="model" initialValue={form.model} onBlurUpdate={stableUpdate} testID="boat-model-input" />
+          <FormField label={t('boat_type')} fieldKey="boat_type" initialValue={form.boat_type} onBlurUpdate={stableUpdate} testID="boat-boat_type-input" />
+          <FormField label={t('year')} fieldKey="year" initialValue={form.year} onBlurUpdate={stableUpdate} testID="boat-year-input" keyboard="numeric" />
+          <FormField label={`${t('price')} (EUR)`} fieldKey="price" initialValue={form.price} onBlurUpdate={stableUpdate} testID="boat-price-input" keyboard="numeric" />
+          <FormField label={t('location')} fieldKey="location" initialValue={form.location} onBlurUpdate={stableUpdate} testID="boat-location-input" />
 
           {/* Condition */}
           <Text style={fieldStyles.label}>{t('condition')}</Text>
@@ -229,64 +238,64 @@ export default function AddBoatScreen() {
           <Text style={styles.sectionTitle}>Dimensions</Text>
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={`${t('length')} (m)`} fieldKey="length_m" value={form.length_m} onUpdate={stableUpdate} testID="boat-length_m-input" keyboard="numeric" />
+              <FormField label={`${t('length')} (m)`} fieldKey="length_m" initialValue={form.length_m} onBlurUpdate={stableUpdate} testID="boat-length_m-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={`${t('width')} (m)`} fieldKey="width_m" value={form.width_m} onUpdate={stableUpdate} testID="boat-width_m-input" keyboard="numeric" />
+              <FormField label={`${t('width')} (m)`} fieldKey="width_m" initialValue={form.width_m} onBlurUpdate={stableUpdate} testID="boat-width_m-input" keyboard="numeric" />
             </View>
           </View>
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={`${t('draft')} (m)`} fieldKey="draft_m" value={form.draft_m} onUpdate={stableUpdate} testID="boat-draft_m-input" keyboard="numeric" />
+              <FormField label={`${t('draft')} (m)`} fieldKey="draft_m" initialValue={form.draft_m} onBlurUpdate={stableUpdate} testID="boat-draft_m-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={`${t('displacement')} (kg)`} fieldKey="displacement_kg" value={form.displacement_kg} onUpdate={stableUpdate} testID="boat-displacement_kg-input" keyboard="numeric" />
+              <FormField label={`${t('displacement')} (kg)`} fieldKey="displacement_kg" initialValue={form.displacement_kg} onBlurUpdate={stableUpdate} testID="boat-displacement_kg-input" keyboard="numeric" />
             </View>
           </View>
-          <FormField label={t('hull_material')} fieldKey="hull_material" value={form.hull_material} onUpdate={stableUpdate} testID="boat-hull_material-input" />
+          <FormField label={t('hull_material')} fieldKey="hull_material" initialValue={form.hull_material} onBlurUpdate={stableUpdate} testID="boat-hull_material-input" />
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={t('cabins')} fieldKey="cabins" value={form.cabins} onUpdate={stableUpdate} testID="boat-cabins-input" keyboard="numeric" />
+              <FormField label={t('cabins')} fieldKey="cabins" initialValue={form.cabins} onBlurUpdate={stableUpdate} testID="boat-cabins-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={t('berths')} fieldKey="berths" value={form.berths} onUpdate={stableUpdate} testID="boat-berths-input" keyboard="numeric" />
+              <FormField label={t('berths')} fieldKey="berths" initialValue={form.berths} onBlurUpdate={stableUpdate} testID="boat-berths-input" keyboard="numeric" />
             </View>
           </View>
 
           {/* Engine */}
           <Text style={styles.sectionTitle}>{t('engine_details')}</Text>
-          <FormField label={t('engine_type')} fieldKey="engine_type" value={form.engine_type} onUpdate={stableUpdate} testID="boat-engine_type-input" />
-          <FormField label={t('engine_manufacturer')} fieldKey="engine_manufacturer" value={form.engine_manufacturer} onUpdate={stableUpdate} testID="boat-engine_manufacturer-input" />
+          <FormField label={t('engine_type')} fieldKey="engine_type" initialValue={form.engine_type} onBlurUpdate={stableUpdate} testID="boat-engine_type-input" />
+          <FormField label={t('engine_manufacturer')} fieldKey="engine_manufacturer" initialValue={form.engine_manufacturer} onBlurUpdate={stableUpdate} testID="boat-engine_manufacturer-input" />
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={`${t('engine_ps')} (PS)`} fieldKey="engine_ps" value={form.engine_ps} onUpdate={stableUpdate} testID="boat-engine_ps-input" keyboard="numeric" />
+              <FormField label={`${t('engine_ps')} (PS)`} fieldKey="engine_ps" initialValue={form.engine_ps} onBlurUpdate={stableUpdate} testID="boat-engine_ps-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={`${t('engine_hours')} (h)`} fieldKey="engine_hours" value={form.engine_hours} onUpdate={stableUpdate} testID="boat-engine_hours-input" keyboard="numeric" />
+              <FormField label={`${t('engine_hours')} (h)`} fieldKey="engine_hours" initialValue={form.engine_hours} onBlurUpdate={stableUpdate} testID="boat-engine_hours-input" keyboard="numeric" />
             </View>
           </View>
-          <FormField label={t('fuel_type')} fieldKey="fuel_type" value={form.fuel_type} onUpdate={stableUpdate} testID="boat-fuel_type-input" />
+          <FormField label={t('fuel_type')} fieldKey="fuel_type" initialValue={form.fuel_type} onBlurUpdate={stableUpdate} testID="boat-fuel_type-input" />
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={`${t('max_speed')} (kn)`} fieldKey="max_speed_knots" value={form.max_speed_knots} onUpdate={stableUpdate} testID="boat-max_speed_knots-input" keyboard="numeric" />
+              <FormField label={`${t('max_speed')} (kn)`} fieldKey="max_speed_knots" initialValue={form.max_speed_knots} onBlurUpdate={stableUpdate} testID="boat-max_speed_knots-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={`${t('cruise_speed')} (kn)`} fieldKey="cruise_speed_knots" value={form.cruise_speed_knots} onUpdate={stableUpdate} testID="boat-cruise_speed_knots-input" keyboard="numeric" />
+              <FormField label={`${t('cruise_speed')} (kn)`} fieldKey="cruise_speed_knots" initialValue={form.cruise_speed_knots} onBlurUpdate={stableUpdate} testID="boat-cruise_speed_knots-input" keyboard="numeric" />
             </View>
           </View>
           <View style={styles.row}>
             <View style={styles.halfField}>
-              <FormField label={`${t('fuel_capacity')} (L)`} fieldKey="fuel_capacity_l" value={form.fuel_capacity_l} onUpdate={stableUpdate} testID="boat-fuel_capacity_l-input" keyboard="numeric" />
+              <FormField label={`${t('fuel_capacity')} (L)`} fieldKey="fuel_capacity_l" initialValue={form.fuel_capacity_l} onBlurUpdate={stableUpdate} testID="boat-fuel_capacity_l-input" keyboard="numeric" />
             </View>
             <View style={styles.halfField}>
-              <FormField label={`${t('water_capacity')} (L)`} fieldKey="water_capacity_l" value={form.water_capacity_l} onUpdate={stableUpdate} testID="boat-water_capacity_l-input" keyboard="numeric" />
+              <FormField label={`${t('water_capacity')} (L)`} fieldKey="water_capacity_l" initialValue={form.water_capacity_l} onBlurUpdate={stableUpdate} testID="boat-water_capacity_l-input" keyboard="numeric" />
             </View>
           </View>
 
           {/* Service */}
           <Text style={styles.sectionTitle}>{t('last_service')}</Text>
-          <FormField label={t('last_service_date')} fieldKey="last_service_date" value={form.last_service_date} onUpdate={stableUpdate} testID="boat-last_service_date-input" />
-          <FormField label={t('last_service_details')} fieldKey="last_service_details" value={form.last_service_details} onUpdate={stableUpdate} testID="boat-last_service_details-input" multi />
+          <FormField label={t('last_service_date')} fieldKey="last_service_date" initialValue={form.last_service_date} onBlurUpdate={stableUpdate} testID="boat-last_service_date-input" />
+          <FormField label={t('last_service_details')} fieldKey="last_service_details" initialValue={form.last_service_details} onBlurUpdate={stableUpdate} testID="boat-last_service_details-input" multi />
 
           {/* Options */}
           <Text style={styles.sectionTitle}>{t('options')}</Text>
@@ -340,10 +349,10 @@ export default function AddBoatScreen() {
 
           {/* Description */}
           <Text style={styles.sectionTitle}>{t('description')}</Text>
-          <FormField label="" fieldKey="description" value={form.description} onUpdate={stableUpdate} testID="boat-description-input" multi />
+          <FormField label="" fieldKey="description" initialValue={form.description} onBlurUpdate={stableUpdate} testID="boat-description-input" multi />
 
           {/* Video */}
-          <FormField label={`${t('video')} URL`} fieldKey="video_url" value={form.video_url} onUpdate={stableUpdate} testID="boat-video_url-input" />
+          <FormField label={`${t('video')} URL`} fieldKey="video_url" initialValue={form.video_url} onBlurUpdate={stableUpdate} testID="boat-video_url-input" />
 
           {/* Photos */}
           <Text style={styles.sectionTitle}>{t('photos')}</Text>
