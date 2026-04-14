@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, memo, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Image } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Image, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,47 +15,6 @@ const CONDITIONS = [
   { value: 'used_bad', label: 'Bad' },
 ];
 
-// Each field manages its OWN local state - parent never re-renders during typing
-const FormField = memo(function FormField({ label, fieldKey, initialValue, onBlurUpdate, testID, keyboard, multi }: {
-  label: string; fieldKey: string; initialValue: string; onBlurUpdate: (key: string, val: string) => void;
-  testID: string; keyboard?: any; multi?: boolean;
-}) {
-  const [localValue, setLocalValue] = useState(initialValue);
-  
-  // Sync if parent resets the form (e.g. loading edit data)
-  useEffect(() => {
-    setLocalValue(initialValue);
-  }, [initialValue]);
-
-  return (
-    <View style={fieldStyles.field}>
-      {label ? <Text style={fieldStyles.label}>{label}</Text> : null}
-      <TextInput
-        testID={testID}
-        style={[fieldStyles.input, multi && fieldStyles.multiInput]}
-        value={localValue}
-        onChangeText={setLocalValue}
-        onBlur={() => onBlurUpdate(fieldKey, localValue)}
-        onEndEditing={() => onBlurUpdate(fieldKey, localValue)}
-        placeholderTextColor={COLORS.textMuted}
-        keyboardType={keyboard || 'default'}
-        multiline={multi}
-        blurOnSubmit={false}
-      />
-    </View>
-  );
-});
-
-const fieldStyles = StyleSheet.create({
-  field: { marginBottom: 10 },
-  label: { fontSize: 12, color: COLORS.textMuted, marginBottom: 4, fontWeight: '500' },
-  input: {
-    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderSubtle,
-    borderRadius: 10, padding: 11, color: COLORS.textPrimary, fontSize: 14,
-  },
-  multiInput: { minHeight: 70, textAlignVertical: 'top' },
-});
-
 export default function AddBoatScreen() {
   const { t } = useLanguage();
   const router = useRouter();
@@ -68,7 +27,8 @@ export default function AddBoatScreen() {
   const [optionInput, setOptionInput] = useState('');
   const [inventoryInput, setInventoryInput] = useState('');
 
-  const [form, setForm] = useState({
+  // Use a ref to store form data - NO state re-renders during typing
+  const formRef = useRef({
     model: '', manufacturer: '', year: '', length_m: '', width_m: '', draft_m: '',
     displacement_kg: '', fuel_type: '', engine_type: '', engine_manufacturer: '',
     engine_ps: '', engine_hours: '', condition: 'used_good', options: [] as string[],
@@ -78,6 +38,11 @@ export default function AddBoatScreen() {
     hull_material: '', boat_type: '',
   });
 
+  // Only used for condition buttons and tags (need re-render)
+  const [condition, setCondition] = useState('used_good');
+  const [options, setOptions] = useState<string[]>([]);
+  const [inventory, setInventory] = useState<string[]>([]);
+
   useEffect(() => { if (isEditing) loadBoat(); }, []);
 
   async function loadBoat() {
@@ -85,7 +50,7 @@ export default function AddBoatScreen() {
     try {
       const data = await api.getBoat(params.id!);
       const b = data.boat;
-      setForm({
+      formRef.current = {
         model: b.model || '', manufacturer: b.manufacturer || '', year: String(b.year || ''),
         length_m: String(b.length_m || ''), width_m: String(b.width_m || ''),
         draft_m: String(b.draft_m || ''), displacement_kg: String(b.displacement_kg || ''),
@@ -99,22 +64,15 @@ export default function AddBoatScreen() {
         max_speed_knots: String(b.max_speed_knots || ''), cruise_speed_knots: String(b.cruise_speed_knots || ''),
         fuel_capacity_l: String(b.fuel_capacity_l || ''), water_capacity_l: String(b.water_capacity_l || ''),
         hull_material: b.hull_material || '', boat_type: b.boat_type || '',
-      });
+      };
+      setCondition(b.condition || 'used_good');
+      setOptions(b.options || []);
+      setInventory(b.inventory || []);
       setExistingPhotos(b.photos || []);
-    } catch (e) { console.error(e); }
-    setLoading(false);
+      // Force re-render to show loaded data
+      setLoading(false);
+    } catch (e) { console.error(e); setLoading(false); }
   }
-
-  const update = useCallback((key: string, val: string) => {
-    setForm(p => ({ ...p, [key]: val }));
-  }, []);
-
-  // Stable ref for update function to prevent child re-renders
-  const updateRef = useRef(update);
-  updateRef.current = update;
-  const stableUpdate = useCallback((key: string, val: string) => {
-    updateRef.current(key, val);
-  }, []);
 
   async function pickPhotos() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -135,6 +93,12 @@ export default function AddBoatScreen() {
   }
 
   async function handleSave() {
+    Keyboard.dismiss();
+    const form = formRef.current;
+    form.condition = condition;
+    form.options = options;
+    form.inventory = inventory;
+
     if (!form.model || !form.manufacturer) {
       Alert.alert(t('error'), 'Model and Manufacturer are required');
       return;
@@ -182,215 +146,220 @@ export default function AddBoatScreen() {
 
   function addOption() {
     if (optionInput.trim()) {
-      setForm(p => ({ ...p, options: [...p.options, optionInput.trim()] }));
+      const newOpts = [...options, optionInput.trim()];
+      setOptions(newOpts);
+      formRef.current.options = newOpts;
       setOptionInput('');
     }
   }
 
-  function addInventory() {
+  function addInventoryItem() {
     if (inventoryInput.trim()) {
-      setForm(p => ({ ...p, inventory: [...p.inventory, inventoryInput.trim()] }));
+      const newInv = [...inventory, inventoryInput.trim()];
+      setInventory(newInv);
+      formRef.current.inventory = newInv;
       setInventoryInput('');
     }
   }
 
   if (loading) {
-    return <SafeAreaView style={styles.safe}><View style={styles.center}><ActivityIndicator size="large" color={COLORS.primary} /></View></SafeAreaView>;
+    return <SafeAreaView style={s.safe}><View style={s.center}><ActivityIndicator size="large" color={COLORS.primary} /></View></SafeAreaView>;
   }
 
+  // Simple input that writes directly to ref - ZERO re-renders
+  const F = (label: string, key: string, kb?: string, multi?: boolean) => (
+    <View style={s.field} key={key}>
+      {label ? <Text style={s.label}>{label}</Text> : null}
+      <TextInput
+        testID={`boat-${key}-input`}
+        style={[s.input, multi && s.multiInput]}
+        defaultValue={formRef.current[key as keyof typeof formRef.current] as string}
+        onChangeText={(v) => { (formRef.current as any)[key] = v; }}
+        placeholderTextColor={COLORS.textMuted}
+        keyboardType={kb as any || 'default'}
+        multiline={multi}
+        blurOnSubmit={false}
+      />
+    </View>
+  );
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity testID="add-boat-back" onPress={() => router.back()} style={styles.backBtn}>
+    <SafeAreaView style={s.safe}>
+      <View style={s.header}>
+        <TouchableOpacity testID="add-boat-back" onPress={() => router.back()} style={s.backBtn}>
           <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? t('edit_boat') : t('add_boat')}</Text>
+        <Text style={s.headerTitle}>{isEditing ? t('edit_boat') : t('add_boat')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="always" keyboardDismissMode="none">
-          {/* Basic */}
-          <Text style={styles.sectionTitle}>General</Text>
-          <FormField label={`${t('manufacturer')} *`} fieldKey="manufacturer" initialValue={form.manufacturer} onBlurUpdate={stableUpdate} testID="boat-manufacturer-input" />
-          <FormField label={`${t('model')} *`} fieldKey="model" initialValue={form.model} onBlurUpdate={stableUpdate} testID="boat-model-input" />
-          <FormField label={t('boat_type')} fieldKey="boat_type" initialValue={form.boat_type} onBlurUpdate={stableUpdate} testID="boat-boat_type-input" />
-          <FormField label={t('year')} fieldKey="year" initialValue={form.year} onBlurUpdate={stableUpdate} testID="boat-year-input" keyboard="numeric" />
-          <FormField label={`${t('price')} (EUR)`} fieldKey="price" initialValue={form.price} onBlurUpdate={stableUpdate} testID="boat-price-input" keyboard="numeric" />
-          <FormField label={t('location')} fieldKey="location" initialValue={form.location} onBlurUpdate={stableUpdate} testID="boat-location-input" />
+      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="always" keyboardDismissMode="none">
+        {/* General */}
+        <Text style={s.section}>General</Text>
+        {F(`${t('manufacturer')} *`, 'manufacturer')}
+        {F(`${t('model')} *`, 'model')}
+        {F(t('boat_type'), 'boat_type')}
+        {F(t('year'), 'year', 'numeric')}
+        {F(`${t('price')} (EUR)`, 'price', 'numeric')}
+        {F(t('location'), 'location')}
 
-          {/* Condition */}
-          <Text style={fieldStyles.label}>{t('condition')}</Text>
-          <View style={styles.condRow}>
-            {CONDITIONS.map(c => (
-              <TouchableOpacity
-                key={c.value}
-                testID={`cond-${c.value}`}
-                style={[styles.condBtn, form.condition === c.value && styles.condBtnActive]}
-                onPress={() => update('condition', c.value)}
-              >
-                <Text style={[styles.condBtnText, form.condition === c.value && styles.condBtnTextActive]}>{c.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Dimensions */}
-          <Text style={styles.sectionTitle}>Dimensions</Text>
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={`${t('length')} (m)`} fieldKey="length_m" initialValue={form.length_m} onBlurUpdate={stableUpdate} testID="boat-length_m-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={`${t('width')} (m)`} fieldKey="width_m" initialValue={form.width_m} onBlurUpdate={stableUpdate} testID="boat-width_m-input" keyboard="numeric" />
-            </View>
-          </View>
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={`${t('draft')} (m)`} fieldKey="draft_m" initialValue={form.draft_m} onBlurUpdate={stableUpdate} testID="boat-draft_m-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={`${t('displacement')} (kg)`} fieldKey="displacement_kg" initialValue={form.displacement_kg} onBlurUpdate={stableUpdate} testID="boat-displacement_kg-input" keyboard="numeric" />
-            </View>
-          </View>
-          <FormField label={t('hull_material')} fieldKey="hull_material" initialValue={form.hull_material} onBlurUpdate={stableUpdate} testID="boat-hull_material-input" />
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={t('cabins')} fieldKey="cabins" initialValue={form.cabins} onBlurUpdate={stableUpdate} testID="boat-cabins-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={t('berths')} fieldKey="berths" initialValue={form.berths} onBlurUpdate={stableUpdate} testID="boat-berths-input" keyboard="numeric" />
-            </View>
-          </View>
-
-          {/* Engine */}
-          <Text style={styles.sectionTitle}>{t('engine_details')}</Text>
-          <FormField label={t('engine_type')} fieldKey="engine_type" initialValue={form.engine_type} onBlurUpdate={stableUpdate} testID="boat-engine_type-input" />
-          <FormField label={t('engine_manufacturer')} fieldKey="engine_manufacturer" initialValue={form.engine_manufacturer} onBlurUpdate={stableUpdate} testID="boat-engine_manufacturer-input" />
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={`${t('engine_ps')} (PS)`} fieldKey="engine_ps" initialValue={form.engine_ps} onBlurUpdate={stableUpdate} testID="boat-engine_ps-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={`${t('engine_hours')} (h)`} fieldKey="engine_hours" initialValue={form.engine_hours} onBlurUpdate={stableUpdate} testID="boat-engine_hours-input" keyboard="numeric" />
-            </View>
-          </View>
-          <FormField label={t('fuel_type')} fieldKey="fuel_type" initialValue={form.fuel_type} onBlurUpdate={stableUpdate} testID="boat-fuel_type-input" />
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={`${t('max_speed')} (kn)`} fieldKey="max_speed_knots" initialValue={form.max_speed_knots} onBlurUpdate={stableUpdate} testID="boat-max_speed_knots-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={`${t('cruise_speed')} (kn)`} fieldKey="cruise_speed_knots" initialValue={form.cruise_speed_knots} onBlurUpdate={stableUpdate} testID="boat-cruise_speed_knots-input" keyboard="numeric" />
-            </View>
-          </View>
-          <View style={styles.row}>
-            <View style={styles.halfField}>
-              <FormField label={`${t('fuel_capacity')} (L)`} fieldKey="fuel_capacity_l" initialValue={form.fuel_capacity_l} onBlurUpdate={stableUpdate} testID="boat-fuel_capacity_l-input" keyboard="numeric" />
-            </View>
-            <View style={styles.halfField}>
-              <FormField label={`${t('water_capacity')} (L)`} fieldKey="water_capacity_l" initialValue={form.water_capacity_l} onBlurUpdate={stableUpdate} testID="boat-water_capacity_l-input" keyboard="numeric" />
-            </View>
-          </View>
-
-          {/* Service */}
-          <Text style={styles.sectionTitle}>{t('last_service')}</Text>
-          <FormField label={t('last_service_date')} fieldKey="last_service_date" initialValue={form.last_service_date} onBlurUpdate={stableUpdate} testID="boat-last_service_date-input" />
-          <FormField label={t('last_service_details')} fieldKey="last_service_details" initialValue={form.last_service_details} onBlurUpdate={stableUpdate} testID="boat-last_service_details-input" multi />
-
-          {/* Options */}
-          <Text style={styles.sectionTitle}>{t('options')}</Text>
-          <View style={styles.listInputRow}>
-            <TextInput
-              testID="option-input"
-              style={styles.listInput}
-              value={optionInput}
-              onChangeText={setOptionInput}
-              placeholder={t('add_item')}
-              placeholderTextColor={COLORS.textMuted}
-              onSubmitEditing={addOption}
-            />
-            <TouchableOpacity testID="add-option-btn" style={styles.listAddBtn} onPress={addOption}>
-              <Ionicons name="add" size={20} color={COLORS.primaryFg} />
+        {/* Condition */}
+        <Text style={s.label}>{t('condition')}</Text>
+        <View style={s.condRow}>
+          {CONDITIONS.map(c => (
+            <TouchableOpacity
+              key={c.value}
+              testID={`cond-${c.value}`}
+              style={[s.condBtn, condition === c.value && s.condBtnActive]}
+              onPress={() => { setCondition(c.value); formRef.current.condition = c.value; }}
+            >
+              <Text style={[s.condBtnText, condition === c.value && s.condBtnTextActive]}>{c.label}</Text>
             </TouchableOpacity>
-          </View>
-          <View style={styles.tagList}>
-            {form.options.map((o, i) => (
-              <TouchableOpacity key={i} style={styles.tag} onPress={() => setForm(p => ({ ...p, options: p.options.filter((_, j) => j !== i) }))}>
-                <Text style={styles.tagText}>{o}</Text>
-                <Ionicons name="close" size={14} color={COLORS.primary} />
-              </TouchableOpacity>
-            ))}
-          </View>
+          ))}
+        </View>
 
-          {/* Inventory */}
-          <Text style={styles.sectionTitle}>{t('inventory')}</Text>
-          <View style={styles.listInputRow}>
-            <TextInput
-              testID="inventory-input"
-              style={styles.listInput}
-              value={inventoryInput}
-              onChangeText={setInventoryInput}
-              placeholder={t('add_item')}
-              placeholderTextColor={COLORS.textMuted}
-              onSubmitEditing={addInventory}
-            />
-            <TouchableOpacity testID="add-inventory-btn" style={styles.listAddBtn} onPress={addInventory}>
-              <Ionicons name="add" size={20} color={COLORS.primaryFg} />
-            </TouchableOpacity>
-          </View>
-          <View style={styles.tagList}>
-            {form.inventory.map((item, i) => (
-              <TouchableOpacity key={i} style={styles.tag} onPress={() => setForm(p => ({ ...p, inventory: p.inventory.filter((_, j) => j !== i) }))}>
-                <Text style={styles.tagText}>{item}</Text>
-                <Ionicons name="close" size={14} color={COLORS.primary} />
-              </TouchableOpacity>
-            ))}
-          </View>
+        {/* Dimensions */}
+        <Text style={s.section}>Dimensions</Text>
+        <View style={s.row}>
+          <View style={s.half}>{F(`${t('length')} (m)`, 'length_m', 'numeric')}</View>
+          <View style={s.half}>{F(`${t('width')} (m)`, 'width_m', 'numeric')}</View>
+        </View>
+        <View style={s.row}>
+          <View style={s.half}>{F(`${t('draft')} (m)`, 'draft_m', 'numeric')}</View>
+          <View style={s.half}>{F(`${t('displacement')} (kg)`, 'displacement_kg', 'numeric')}</View>
+        </View>
+        {F(t('hull_material'), 'hull_material')}
+        <View style={s.row}>
+          <View style={s.half}>{F(t('cabins'), 'cabins', 'numeric')}</View>
+          <View style={s.half}>{F(t('berths'), 'berths', 'numeric')}</View>
+        </View>
 
-          {/* Description */}
-          <Text style={styles.sectionTitle}>{t('description')}</Text>
-          <FormField label="" fieldKey="description" initialValue={form.description} onBlurUpdate={stableUpdate} testID="boat-description-input" multi />
+        {/* Engine */}
+        <Text style={s.section}>{t('engine_details')}</Text>
+        {F(t('engine_type'), 'engine_type')}
+        {F(t('engine_manufacturer'), 'engine_manufacturer')}
+        <View style={s.row}>
+          <View style={s.half}>{F(`${t('engine_ps')} (PS)`, 'engine_ps', 'numeric')}</View>
+          <View style={s.half}>{F(`${t('engine_hours')} (h)`, 'engine_hours', 'numeric')}</View>
+        </View>
+        {F(t('fuel_type'), 'fuel_type')}
+        <View style={s.row}>
+          <View style={s.half}>{F(`${t('max_speed')} (kn)`, 'max_speed_knots', 'numeric')}</View>
+          <View style={s.half}>{F(`${t('cruise_speed')} (kn)`, 'cruise_speed_knots', 'numeric')}</View>
+        </View>
+        <View style={s.row}>
+          <View style={s.half}>{F(`${t('fuel_capacity')} (L)`, 'fuel_capacity_l', 'numeric')}</View>
+          <View style={s.half}>{F(`${t('water_capacity')} (L)`, 'water_capacity_l', 'numeric')}</View>
+        </View>
 
-          {/* Video */}
-          <FormField label={`${t('video')} URL`} fieldKey="video_url" initialValue={form.video_url} onBlurUpdate={stableUpdate} testID="boat-video_url-input" />
+        {/* Service */}
+        <Text style={s.section}>{t('last_service')}</Text>
+        {F(t('last_service_date'), 'last_service_date')}
+        {F(t('last_service_details'), 'last_service_details', undefined, true)}
 
-          {/* Photos */}
-          <Text style={styles.sectionTitle}>{t('photos')}</Text>
-          <View style={styles.photoGrid}>
-            {existingPhotos.map((p, i) => (
-              <View key={p.id || i} style={styles.photoThumb}>
-                <Image source={{ uri: p.data }} style={styles.photoImg} />
-              </View>
-            ))}
-            {photos.map((p, i) => (
-              <View key={`new-${i}`} style={styles.photoThumb}>
-                <Image source={{ uri: p }} style={styles.photoImg} />
-                <TouchableOpacity style={styles.photoRemove} onPress={() => setPhotos(prev => prev.filter((_, j) => j !== i))}>
-                  <Ionicons name="close-circle" size={22} color={COLORS.error} />
-                </TouchableOpacity>
-              </View>
-            ))}
-            <TouchableOpacity testID="pick-photos-btn" style={styles.addPhotoBtn} onPress={pickPhotos}>
-              <Ionicons name="camera-outline" size={28} color={COLORS.primary} />
-              <Text style={styles.addPhotoText}>{t('add_photos')}</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Save */}
-          <TouchableOpacity testID="save-boat-btn" style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-            {saving ? <ActivityIndicator color={COLORS.primaryFg} /> : (
-              <Text style={styles.saveBtnText}>{t('save')}</Text>
-            )}
+        {/* Options */}
+        <Text style={s.section}>{t('options')}</Text>
+        <View style={s.listRow}>
+          <TextInput
+            testID="option-input"
+            style={s.listInput}
+            value={optionInput}
+            onChangeText={setOptionInput}
+            placeholder={t('add_item')}
+            placeholderTextColor={COLORS.textMuted}
+            onSubmitEditing={addOption}
+            blurOnSubmit={false}
+          />
+          <TouchableOpacity testID="add-option-btn" style={s.listAddBtn} onPress={addOption}>
+            <Ionicons name="add" size={20} color={COLORS.primaryFg} />
           </TouchableOpacity>
+        </View>
+        <View style={s.tagList}>
+          {options.map((o, i) => (
+            <TouchableOpacity key={`${o}-${i}`} style={s.tag} onPress={() => {
+              const newOpts = options.filter((_, j) => j !== i);
+              setOptions(newOpts);
+              formRef.current.options = newOpts;
+            }}>
+              <Text style={s.tagText}>{o}</Text>
+              <Ionicons name="close" size={14} color={COLORS.primary} />
+            </TouchableOpacity>
+          ))}
+        </View>
 
-          <View style={{ height: 40 }} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {/* Inventory */}
+        <Text style={s.section}>{t('inventory')}</Text>
+        <View style={s.listRow}>
+          <TextInput
+            testID="inventory-input"
+            style={s.listInput}
+            value={inventoryInput}
+            onChangeText={setInventoryInput}
+            placeholder={t('add_item')}
+            placeholderTextColor={COLORS.textMuted}
+            onSubmitEditing={addInventoryItem}
+            blurOnSubmit={false}
+          />
+          <TouchableOpacity testID="add-inventory-btn" style={s.listAddBtn} onPress={addInventoryItem}>
+            <Ionicons name="add" size={20} color={COLORS.primaryFg} />
+          </TouchableOpacity>
+        </View>
+        <View style={s.tagList}>
+          {inventory.map((item, i) => (
+            <TouchableOpacity key={`${item}-${i}`} style={s.tag} onPress={() => {
+              const newInv = inventory.filter((_, j) => j !== i);
+              setInventory(newInv);
+              formRef.current.inventory = newInv;
+            }}>
+              <Text style={s.tagText}>{item}</Text>
+              <Ionicons name="close" size={14} color={COLORS.primary} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Description */}
+        <Text style={s.section}>{t('description')}</Text>
+        {F('', 'description', undefined, true)}
+
+        {/* Video */}
+        {F(`${t('video')} URL`, 'video_url')}
+
+        {/* Photos */}
+        <Text style={s.section}>{t('photos')}</Text>
+        <View style={s.photoGrid}>
+          {existingPhotos.map((p, i) => (
+            <View key={p.id || i} style={s.photoThumb}>
+              <Image source={{ uri: p.data }} style={s.photoImg} />
+            </View>
+          ))}
+          {photos.map((p, i) => (
+            <View key={`new-${i}`} style={s.photoThumb}>
+              <Image source={{ uri: p }} style={s.photoImg} />
+              <TouchableOpacity style={s.photoRemove} onPress={() => setPhotos(prev => prev.filter((_, j) => j !== i))}>
+                <Ionicons name="close-circle" size={22} color={COLORS.error} />
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TouchableOpacity testID="pick-photos-btn" style={s.addPhotoBtn} onPress={pickPhotos}>
+            <Ionicons name="camera-outline" size={28} color={COLORS.primary} />
+            <Text style={s.addPhotoText}>{t('add_photos')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Save */}
+        <TouchableOpacity testID="save-boat-btn" style={s.saveBtn} onPress={handleSave} disabled={saving}>
+          {saving ? <ActivityIndicator color={COLORS.primaryFg} /> : (
+            <Text style={s.saveBtnText}>{t('save')}</Text>
+          )}
+        </TouchableOpacity>
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
@@ -400,9 +369,16 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
   scroll: { padding: 20, paddingBottom: 40 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.primary, marginTop: 16, marginBottom: 8, letterSpacing: 0.5 },
+  section: { fontSize: 16, fontWeight: '700', color: COLORS.primary, marginTop: 16, marginBottom: 8, letterSpacing: 0.5 },
+  field: { marginBottom: 10 },
+  label: { fontSize: 12, color: COLORS.textMuted, marginBottom: 4, fontWeight: '500' },
+  input: {
+    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderSubtle,
+    borderRadius: 10, padding: 11, color: COLORS.textPrimary, fontSize: 14,
+  },
+  multiInput: { minHeight: 70, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 10 },
-  halfField: { flex: 1 },
+  half: { flex: 1 },
   condRow: { flexDirection: 'row', gap: 6, marginBottom: 12, flexWrap: 'wrap' },
   condBtn: {
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
@@ -411,7 +387,7 @@ const styles = StyleSheet.create({
   condBtnActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   condBtnText: { fontSize: 12, color: COLORS.textSecondary, fontWeight: '500' },
   condBtnTextActive: { color: COLORS.primaryFg },
-  listInputRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  listRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   listInput: {
     flex: 1, backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderSubtle,
     borderRadius: 10, padding: 10, color: COLORS.textPrimary, fontSize: 14,
@@ -433,8 +409,7 @@ const styles = StyleSheet.create({
   },
   addPhotoText: { color: COLORS.primary, fontSize: 10, marginTop: 2 },
   saveBtn: {
-    backgroundColor: COLORS.primary, borderRadius: 25, padding: 16, alignItems: 'center',
-    marginTop: 24,
+    backgroundColor: COLORS.primary, borderRadius: 25, padding: 16, alignItems: 'center', marginTop: 24,
   },
   saveBtnText: { color: COLORS.primaryFg, fontSize: 16, fontWeight: '700' },
 });
