@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -14,6 +14,37 @@ const CONDITIONS = [
   { value: 'used_good', label: 'Good' },
   { value: 'used_bad', label: 'Bad' },
 ];
+
+// Field component defined OUTSIDE to avoid re-mount on every render
+function FormField({ label, value, onChangeText, testID, keyboard, multi }: {
+  label: string; value: string; onChangeText: (v: string) => void;
+  testID: string; keyboard?: any; multi?: boolean;
+}) {
+  return (
+    <View style={fieldStyles.field}>
+      {label ? <Text style={fieldStyles.label}>{label}</Text> : null}
+      <TextInput
+        testID={testID}
+        style={[fieldStyles.input, multi && fieldStyles.multiInput]}
+        value={value}
+        onChangeText={onChangeText}
+        placeholderTextColor={COLORS.textMuted}
+        keyboardType={keyboard || 'default'}
+        multiline={multi}
+      />
+    </View>
+  );
+}
+
+const fieldStyles = StyleSheet.create({
+  field: { marginBottom: 10 },
+  label: { fontSize: 12, color: COLORS.textMuted, marginBottom: 4, fontWeight: '500' },
+  input: {
+    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderSubtle,
+    borderRadius: 10, padding: 11, color: COLORS.textPrimary, fontSize: 14,
+  },
+  multiInput: { minHeight: 70, textAlignVertical: 'top' },
+});
 
 export default function AddBoatScreen() {
   const { t } = useLanguage();
@@ -64,7 +95,9 @@ export default function AddBoatScreen() {
     setLoading(false);
   }
 
-  function update(key: string, val: string) { setForm(p => ({ ...p, [key]: val })); }
+  const update = useCallback((key: string, val: string) => {
+    setForm(p => ({ ...p, [key]: val }));
+  }, []);
 
   async function pickPhotos() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -148,23 +181,6 @@ export default function AddBoatScreen() {
     return <SafeAreaView style={styles.safe}><View style={styles.center}><ActivityIndicator size="large" color={COLORS.primary} /></View></SafeAreaView>;
   }
 
-  function Field({ label, keyName, keyboard, multi }: { label: string; keyName: string; keyboard?: any; multi?: boolean }) {
-    return (
-      <View style={styles.field}>
-        <Text style={styles.label}>{label}</Text>
-        <TextInput
-          testID={`boat-${keyName}-input`}
-          style={[styles.input, multi && styles.multiInput]}
-          value={(form as any)[keyName]}
-          onChangeText={v => update(keyName, v)}
-          placeholderTextColor={COLORS.textMuted}
-          keyboardType={keyboard || 'default'}
-          multiline={multi}
-        />
-      </View>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
@@ -179,15 +195,15 @@ export default function AddBoatScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Basic */}
           <Text style={styles.sectionTitle}>General</Text>
-          <Field label={`${t('manufacturer')} *`} keyName="manufacturer" />
-          <Field label={`${t('model')} *`} keyName="model" />
-          <Field label={t('boat_type')} keyName="boat_type" />
-          <Field label={t('year')} keyName="year" keyboard="numeric" />
-          <Field label={`${t('price')} (EUR)`} keyName="price" keyboard="numeric" />
-          <Field label={t('location')} keyName="location" />
+          <FormField label={`${t('manufacturer')} *`} value={form.manufacturer} onChangeText={v => update('manufacturer', v)} testID="boat-manufacturer-input" />
+          <FormField label={`${t('model')} *`} value={form.model} onChangeText={v => update('model', v)} testID="boat-model-input" />
+          <FormField label={t('boat_type')} value={form.boat_type} onChangeText={v => update('boat_type', v)} testID="boat-boat_type-input" />
+          <FormField label={t('year')} value={form.year} onChangeText={v => update('year', v)} testID="boat-year-input" keyboard="numeric" />
+          <FormField label={`${t('price')} (EUR)`} value={form.price} onChangeText={v => update('price', v)} testID="boat-price-input" keyboard="numeric" />
+          <FormField label={t('location')} value={form.location} onChangeText={v => update('location', v)} testID="boat-location-input" />
 
           {/* Condition */}
-          <Text style={styles.label}>{t('condition')}</Text>
+          <Text style={fieldStyles.label}>{t('condition')}</Text>
           <View style={styles.condRow}>
             {CONDITIONS.map(c => (
               <TouchableOpacity
@@ -204,41 +220,65 @@ export default function AddBoatScreen() {
           {/* Dimensions */}
           <Text style={styles.sectionTitle}>Dimensions</Text>
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={`${t('length')} (m)`} keyName="length_m" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={`${t('width')} (m)`} keyName="width_m" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('length')} (m)`} value={form.length_m} onChangeText={v => update('length_m', v)} testID="boat-length_m-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('width')} (m)`} value={form.width_m} onChangeText={v => update('width_m', v)} testID="boat-width_m-input" keyboard="numeric" />
+            </View>
           </View>
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={`${t('draft')} (m)`} keyName="draft_m" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={`${t('displacement')} (kg)`} keyName="displacement_kg" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('draft')} (m)`} value={form.draft_m} onChangeText={v => update('draft_m', v)} testID="boat-draft_m-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('displacement')} (kg)`} value={form.displacement_kg} onChangeText={v => update('displacement_kg', v)} testID="boat-displacement_kg-input" keyboard="numeric" />
+            </View>
           </View>
-          <Field label={t('hull_material')} keyName="hull_material" />
+          <FormField label={t('hull_material')} value={form.hull_material} onChangeText={v => update('hull_material', v)} testID="boat-hull_material-input" />
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={t('cabins')} keyName="cabins" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={t('berths')} keyName="berths" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={t('cabins')} value={form.cabins} onChangeText={v => update('cabins', v)} testID="boat-cabins-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={t('berths')} value={form.berths} onChangeText={v => update('berths', v)} testID="boat-berths-input" keyboard="numeric" />
+            </View>
           </View>
 
           {/* Engine */}
           <Text style={styles.sectionTitle}>{t('engine_details')}</Text>
-          <Field label={t('engine_type')} keyName="engine_type" />
-          <Field label={t('engine_manufacturer')} keyName="engine_manufacturer" />
+          <FormField label={t('engine_type')} value={form.engine_type} onChangeText={v => update('engine_type', v)} testID="boat-engine_type-input" />
+          <FormField label={t('engine_manufacturer')} value={form.engine_manufacturer} onChangeText={v => update('engine_manufacturer', v)} testID="boat-engine_manufacturer-input" />
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={`${t('engine_ps')} (PS)`} keyName="engine_ps" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={`${t('engine_hours')} (h)`} keyName="engine_hours" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('engine_ps')} (PS)`} value={form.engine_ps} onChangeText={v => update('engine_ps', v)} testID="boat-engine_ps-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('engine_hours')} (h)`} value={form.engine_hours} onChangeText={v => update('engine_hours', v)} testID="boat-engine_hours-input" keyboard="numeric" />
+            </View>
           </View>
-          <Field label={t('fuel_type')} keyName="fuel_type" />
+          <FormField label={t('fuel_type')} value={form.fuel_type} onChangeText={v => update('fuel_type', v)} testID="boat-fuel_type-input" />
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={`${t('max_speed')} (kn)`} keyName="max_speed_knots" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={`${t('cruise_speed')} (kn)`} keyName="cruise_speed_knots" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('max_speed')} (kn)`} value={form.max_speed_knots} onChangeText={v => update('max_speed_knots', v)} testID="boat-max_speed_knots-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('cruise_speed')} (kn)`} value={form.cruise_speed_knots} onChangeText={v => update('cruise_speed_knots', v)} testID="boat-cruise_speed_knots-input" keyboard="numeric" />
+            </View>
           </View>
           <View style={styles.row}>
-            <View style={styles.halfField}><Field label={`${t('fuel_capacity')} (L)`} keyName="fuel_capacity_l" keyboard="numeric" /></View>
-            <View style={styles.halfField}><Field label={`${t('water_capacity')} (L)`} keyName="water_capacity_l" keyboard="numeric" /></View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('fuel_capacity')} (L)`} value={form.fuel_capacity_l} onChangeText={v => update('fuel_capacity_l', v)} testID="boat-fuel_capacity_l-input" keyboard="numeric" />
+            </View>
+            <View style={styles.halfField}>
+              <FormField label={`${t('water_capacity')} (L)`} value={form.water_capacity_l} onChangeText={v => update('water_capacity_l', v)} testID="boat-water_capacity_l-input" keyboard="numeric" />
+            </View>
           </View>
 
           {/* Service */}
           <Text style={styles.sectionTitle}>{t('last_service')}</Text>
-          <Field label={t('last_service_date')} keyName="last_service_date" />
-          <Field label={t('last_service_details')} keyName="last_service_details" multi />
+          <FormField label={t('last_service_date')} value={form.last_service_date} onChangeText={v => update('last_service_date', v)} testID="boat-last_service_date-input" />
+          <FormField label={t('last_service_details')} value={form.last_service_details} onChangeText={v => update('last_service_details', v)} testID="boat-last_service_details-input" multi />
 
           {/* Options */}
           <Text style={styles.sectionTitle}>{t('options')}</Text>
@@ -292,10 +332,10 @@ export default function AddBoatScreen() {
 
           {/* Description */}
           <Text style={styles.sectionTitle}>{t('description')}</Text>
-          <Field label="" keyName="description" multi />
+          <FormField label="" value={form.description} onChangeText={v => update('description', v)} testID="boat-description-input" multi />
 
           {/* Video */}
-          <Field label={`${t('video')} URL`} keyName="video_url" />
+          <FormField label={`${t('video')} URL`} value={form.video_url} onChangeText={v => update('video_url', v)} testID="boat-video_url-input" />
 
           {/* Photos */}
           <Text style={styles.sectionTitle}>{t('photos')}</Text>
@@ -344,13 +384,6 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
   scroll: { padding: 20, paddingBottom: 40 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: COLORS.primary, marginTop: 16, marginBottom: 8, letterSpacing: 0.5 },
-  field: { marginBottom: 10 },
-  label: { fontSize: 12, color: COLORS.textMuted, marginBottom: 4, fontWeight: '500' },
-  input: {
-    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderSubtle,
-    borderRadius: 10, padding: 11, color: COLORS.textPrimary, fontSize: 14,
-  },
-  multiInput: { minHeight: 70, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 10 },
   halfField: { flex: 1 },
   condRow: { flexDirection: 'row', gap: 6, marginBottom: 12, flexWrap: 'wrap' },
@@ -384,8 +417,7 @@ const styles = StyleSheet.create({
   addPhotoText: { color: COLORS.primary, fontSize: 10, marginTop: 2 },
   saveBtn: {
     backgroundColor: COLORS.primary, borderRadius: 25, padding: 16, alignItems: 'center',
-    marginTop: 24, shadowColor: COLORS.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
+    marginTop: 24,
   },
   saveBtnText: { color: COLORS.primaryFg, fontSize: 16, fontWeight: '700' },
 });
